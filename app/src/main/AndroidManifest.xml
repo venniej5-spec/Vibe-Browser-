@@ -1,34 +1,35 @@
 
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+name: VIBE BROWSER APK
 
-    <uses-permission android:name="android.permission.INTERNET" />
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
 
-    <uses-feature
-        android:name="android.software.leanback"
-        android:required="false" />
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-    <uses-feature
-        android:name="android.hardware.touchscreen"
-        android:required="false" />
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    <application
-        android:theme="@android:style/Theme.Material.NoActionBar"
-        android:label="VIBE BROWSER">
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
 
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
+      - name: Build APK
+        run: gradle assembleDebug
 
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VIBE-BROWSER-APK
+          path: app/build/outputs/apk/debug/*.apk
 
-        </activity>
-    </application>
-</manifest>
