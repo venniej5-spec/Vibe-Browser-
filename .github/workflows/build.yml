@@ -1,5 +1,4 @@
 
-
 name: Build VIBE BROWSER APK
 
 on:
@@ -23,7 +22,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: gradle assembleDebug
@@ -33,5 +36,4 @@ jobs:
         with:
           name: VIBE-BROWSER-APK
           path: app/build/outputs/apk/debug/*.apk
-
 
