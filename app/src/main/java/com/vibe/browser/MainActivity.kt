@@ -863,9 +863,9 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(35), 1f)
         )
 
-        val goButton = makeButton("GO") {
-            openPage(address.text.toString())
-            animateView(it)
+       val goButton = makeButton("GO") {
+    openPage(address.text.toString())
+      }
         }
 
         rounded(goButton, purple, 18)
