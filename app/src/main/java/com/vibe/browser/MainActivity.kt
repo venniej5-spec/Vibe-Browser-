@@ -13,7 +13,7 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
 import java.net.URLEncoder
-
+import android.app.AlertDialog
 class MainActivity : Activity() {
 
     private val purple = Color.rgb(160, 75, 255)
