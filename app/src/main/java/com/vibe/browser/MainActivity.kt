@@ -372,7 +372,7 @@ class MainActivity : Activity() {
             setTextColor(textColor)
             setHintTextColor(mutedColor)
             hint = "Search or enter address"
-            singleLine = true
+            isSingleLine = true
             inputType = InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             setPadding(dp(14), 0, dp(14), 0)
@@ -736,7 +736,7 @@ class MainActivity : Activity() {
         val address = EditText(this).apply {
             hint = if (isRight) "Right page address" else "Left page address"
             textSize = 10f
-            singleLine = true
+            isSingleLine = true
             setTextColor(textColor)
             setHintTextColor(mutedColor)
             setPadding(dp(8), 0, dp(8), 0)
