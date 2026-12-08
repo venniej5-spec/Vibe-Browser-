@@ -280,7 +280,7 @@ class MainActivity : Activity() {
             setHintTextColor(Color.LTGRAY)
             setTextColor(Color.WHITE)
             textSize = 14f
-            singleLine = true
+            isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_GO
             setPadding(15, 5, 15, 5)
             round(this, Color.rgb(38, 30, 50))
