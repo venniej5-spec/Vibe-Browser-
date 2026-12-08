@@ -15,7 +15,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:label="VIBE BROWSER"
         android:usesCleartextTraffic="true">
-
+        android:icon="@drawable/ic_vibe_logo"
         <activity
             android:name=".MainActivity"
             android:exported="true">
