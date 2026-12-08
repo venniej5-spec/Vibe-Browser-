@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -20,6 +21,10 @@ class MainActivity : Activity() {
     private val purple = Color.rgb(180, 75, 255)
     private val dark = Color.rgb(10, 8, 17)
     private val panel = Color.rgb(35, 25, 48)
+    private val desktopUA =
+        "Mozilla/5.0 (X11; Linux x86_64) " +
+        "AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/131.0.0.0 Safari/537.36"
 
     private lateinit var address: EditText
     private lateinit var webContainer: FrameLayout
@@ -29,12 +34,17 @@ class MainActivity : Activity() {
         val web: WebView,
         var title: String = "New Tab",
         var isPrivate: Boolean = false,
-        var desktopMode: Boolean = false,
-        var mobileUserAgent: String = ""
+        var desktopMode: Boolean = true,
+        var mobileUserAgent: String = "",
+        var textZoom: Int = 100,
+        var pageZoom: Float = 1f
     )
 
     private val tabs = mutableListOf<BrowserTab>()
     private var activeTab = 0
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     // BACKGROUND DESIGN
 
@@ -45,7 +55,7 @@ class MainActivity : Activity() {
     ) {
         view.background = GradientDrawable().apply {
             setColor(color)
-            cornerRadius = radius
+            cornerRadius = dp(radius.toInt()).toFloat()
         }
     }
 
@@ -55,45 +65,34 @@ class MainActivity : Activity() {
         label: String,
         action: () -> Unit
     ): Button {
-
         return Button(this).apply {
             text = label
-            textSize = 14f
+            textSize = 12f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-
             isAllCaps = false
             isFocusable = true
             isFocusableInTouchMode = true
-
             gravity = Gravity.CENTER
             includeFontPadding = false
-
             minWidth = 0
             minHeight = 0
             minimumWidth = 0
             minimumHeight = 0
-
-            setPadding(4, 0, 4, 0)
-
+            setPadding(dp(3), 0, dp(3), 0)
             backgroundTintList = null
             stateListAnimator = null
+            rounded(this, panel, 12f)
 
-            rounded(this, panel)
-
-            setOnFocusChangeListener { v, focused ->
+            setOnFocusChangeListener { view, focused ->
                 rounded(
-                    v,
-                    if (focused)
-                        Color.rgb(120, 45, 190)
-                    else
-                        panel
+                    view,
+                    if (focused) Color.rgb(100, 40, 150) else panel,
+                    12f
                 )
             }
 
-            setOnClickListener {
-                action()
-            }
+            setOnClickListener { action() }
         }
     }
 
@@ -112,8 +111,8 @@ class MainActivity : Activity() {
         if (query.isEmpty()) return
 
         val url = when {
-            query.startsWith("https://") ||
-            query.startsWith("http://") -> query
+            query.startsWith("https://", true) ||
+            query.startsWith("http://", true) -> query
 
             query.contains(" ") ->
                 "https://www.google.com/search?q=" +
@@ -128,64 +127,63 @@ class MainActivity : Activity() {
         }
 
         currentWeb().loadUrl(url)
+        currentWeb().requestFocus()
     }
 
     // HOMEPAGE
 
     private fun homePage(web: WebView) {
-
         val html = """
         <!DOCTYPE html>
         <html>
         <head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
-
         <style>
         * { box-sizing: border-box; }
 
         body {
             margin: 0;
-            padding: 30px 15px;
-            background: radial-gradient(circle at top,
-                #35104f, #0a0811 70%);
+            padding: 24px 15px;
+            background: radial-gradient(circle at top, #35104f, #0a0811 72%);
             color: white;
             font-family: Arial, sans-serif;
             text-align: center;
         }
 
         .logo {
-            margin-top: 30px;
-            font-size: 65px;
+            margin-top: 18px;
+            font-size: 52px;
             font-weight: 900;
-            letter-spacing: 9px;
+            letter-spacing: 8px;
             color: #b66aff;
-            text-shadow: 0 0 25px #a04bff;
+            text-shadow: 0 0 22px #a04bff;
         }
 
         .subtitle {
             color: #aaa;
-            letter-spacing: 5px;
-            font-size: 13px;
+            letter-spacing: 4px;
+            font-size: 11px;
         }
 
         .welcome {
-            margin-top: 45px;
-            font-size: 25px;
+            margin-top: 32px;
+            font-size: 21px;
             font-weight: bold;
         }
 
         .description {
             color: #aaa;
-            margin: 12px;
+            margin: 10px;
+            font-size: 14px;
         }
 
         .shortcuts {
             display: grid;
-            grid-template-columns: repeat(3, minmax(100px, 160px));
+            grid-template-columns: repeat(3, minmax(100px, 145px));
             justify-content: center;
-            gap: 18px;
-            margin: 40px auto;
-            max-width: 600px;
+            gap: 14px;
+            margin: 30px auto;
+            max-width: 540px;
         }
 
         a {
@@ -193,65 +191,51 @@ class MainActivity : Activity() {
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            min-height: 105px;
-            background: linear-gradient(145deg,#352044,#1d1528);
+            min-height: 88px;
+            background: linear-gradient(145deg, #352044, #1d1528);
             border: 1px solid #75429a;
-            border-radius: 18px;
+            border-radius: 15px;
             color: white;
             text-decoration: none;
-            font-size: 16px;
+            font-size: 14px;
             font-weight: bold;
-            gap: 10px;
+            gap: 8px;
+            cursor: pointer;
         }
 
-        a:focus {
-            outline: 3px solid #b66aff;
+        a:hover, a:focus {
+            outline: 2px solid #b66aff;
             background: #542779;
-            transform: scale(1.05);
         }
 
-        .emoji { font-size: 30px; }
+        .emoji { font-size: 26px; }
 
         .footer {
-            margin-top: 50px;
+            margin-top: 35px;
             color: #777;
-            font-size: 12px;
+            font-size: 11px;
             letter-spacing: 2px;
         }
 
         @media(max-width: 500px) {
-            .logo { font-size: 45px; }
+            .logo { font-size: 40px; }
             .shortcuts { grid-template-columns: repeat(2, 1fr); }
         }
         </style>
         </head>
-
         <body>
         <div class="logo">VIBE</div>
         <div class="subtitle">YOUR WEB. YOUR WORLD.</div>
-
         <div class="welcome">Welcome to VIBE BROWSER</div>
         <div class="description">Discover something new today.</div>
 
         <div class="shortcuts">
-            <a href="https://www.google.com">
-                <span class="emoji">🔍</span>Google
-            </a>
-            <a href="https://www.youtube.com">
-                <span class="emoji">▶️</span>YouTube
-            </a>
-            <a href="https://www.tiktok.com">
-                <span class="emoji">🎵</span>TikTok
-            </a>
-            <a href="https://www.facebook.com">
-                <span class="emoji">📘</span>Facebook
-            </a>
-            <a href="https://www.instagram.com">
-                <span class="emoji">📸</span>Instagram
-            </a>
-            <a href="https://chatgpt.com">
-                <span class="emoji">🤖</span>ChatGPT
-            </a>
+            <a href="https://www.google.com"><span class="emoji">🔍</span>Google</a>
+            <a href="https://www.youtube.com"><span class="emoji">▶️</span>YouTube</a>
+            <a href="https://www.tiktok.com"><span class="emoji">🎵</span>TikTok</a>
+            <a href="https://www.facebook.com"><span class="emoji">📘</span>Facebook</a>
+            <a href="https://www.instagram.com"><span class="emoji">📸</span>Instagram</a>
+            <a href="https://chatgpt.com"><span class="emoji">🤖</span>ChatGPT</a>
         </div>
 
         <div class="footer">POWERED BY VIBE</div>
@@ -271,17 +255,27 @@ class MainActivity : Activity() {
     // CREATE TABS
 
     private fun createTab(isPrivate: Boolean = false) {
-
         val web = WebView(this)
 
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = !isPrivate
-        web.settings.loadsImagesAutomatically = true
-        web.settings.useWideViewPort = true
-        web.settings.loadWithOverviewMode = true
-        web.settings.setSupportZoom(true)
-        web.settings.builtInZoomControls = true
-        web.settings.displayZoomControls = false
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = !isPrivate
+            loadsImagesAutomatically = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            setSupportZoom(true)
+            builtInZoomControls = true
+            displayZoomControls = false
+            textZoom = 100
+            mediaPlaybackRequiresUserGesture = true
+        }
+
+        // Keep normal WebView mouse and keyboard interaction.
+        web.isClickable = true
+        web.isFocusable = true
+        web.isFocusableInTouchMode = true
+        web.isVerticalScrollBarEnabled = true
+        web.isHorizontalScrollBarEnabled = true
 
         if (isPrivate) {
             web.settings.cacheMode = WebSettings.LOAD_NO_CACHE
@@ -293,12 +287,24 @@ class MainActivity : Activity() {
         val tab = BrowserTab(
             web = web,
             isPrivate = isPrivate,
+            desktopMode = true,
             mobileUserAgent = web.settings.userAgentString
         )
+
+        // Desktop browsing is the default.
+        web.settings.userAgentString = desktopUA
 
         tabs.add(tab)
 
         web.webViewClient = object : WebViewClient() {
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                // Let WebView open normal links itself.
+                return false
+            }
 
             override fun onPageStarted(
                 view: WebView?,
@@ -307,16 +313,21 @@ class MainActivity : Activity() {
             ) {
                 val index = tabs.indexOf(tab)
 
-                if (index == activeTab &&
-                    url != "https://vibe.home/"
-                ) {
+                if (index == activeTab && url != "https://vibe.home/") {
+                    address.setText(url ?: "")
+                }
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                val index = tabs.indexOf(tab)
+
+                if (index == activeTab && url != "https://vibe.home/") {
                     address.setText(url ?: "")
                 }
             }
         }
 
         web.webChromeClient = object : WebChromeClient() {
-
             override fun onReceivedTitle(
                 view: WebView?,
                 title: String?
@@ -324,6 +335,9 @@ class MainActivity : Activity() {
                 tab.title = title ?: "New Tab"
                 updateTabButton()
             }
+
+            // No fullscreen override: videos stay embedded unless
+            // the website's own player is used to enter fullscreen.
         }
 
         switchTab(tabs.size - 1)
@@ -334,7 +348,6 @@ class MainActivity : Activity() {
     // SWITCH TABS
 
     private fun switchTab(index: Int) {
-
         if (index !in tabs.indices) return
 
         activeTab = index
@@ -349,7 +362,6 @@ class MainActivity : Activity() {
         )
 
         val url = currentWeb().url ?: ""
-
         address.setText(
             if (url == "https://vibe.home/") "" else url
         )
@@ -360,7 +372,6 @@ class MainActivity : Activity() {
     // TAB MENU
 
     private fun showTabs() {
-
         val names = tabs.mapIndexed { index, tab ->
             val type = if (tab.isPrivate) "PRIVATE" else "NORMAL"
             "${index + 1}. [$type] ${tab.title}"
@@ -386,7 +397,6 @@ class MainActivity : Activity() {
     // CLOSE TAB
 
     private fun closeTab() {
-
         if (tabs.size <= 1) {
             currentWeb().stopLoading()
             currentWeb().clearHistory()
@@ -408,33 +418,24 @@ class MainActivity : Activity() {
 
         old.web.destroy()
 
-        val next = if (activeTab >= tabs.size) {
-            tabs.size - 1
-        } else {
-            activeTab
-        }
-
+        val next = if (activeTab >= tabs.size) tabs.size - 1 else activeTab
         switchTab(next)
     }
 
     // DESKTOP / MOBILE MODE
 
     private fun setDesktopMode(enabled: Boolean) {
-
         val tab = tabs[activeTab]
         val web = tab.web
 
         web.settings.userAgentString = if (enabled) {
-            "Mozilla/5.0 (X11; Linux x86_64) " +
-            "AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/131.0.0.0 Safari/537.36"
+            desktopUA
         } else {
             tab.mobileUserAgent
         }
 
         web.settings.useWideViewPort = true
         web.settings.loadWithOverviewMode = true
-
         tab.desktopMode = enabled
 
         Toast.makeText(
@@ -446,14 +447,97 @@ class MainActivity : Activity() {
         web.reload()
     }
 
+    // TEXT SIZE
+
+    private fun showTextSizeSettings() {
+        val tab = tabs[activeTab]
+
+        val sizes = arrayOf(
+            "75% - Very small",
+            "85% - Small",
+            "100% - Normal",
+            "110% - Large",
+            "125% - Larger",
+            "150% - Very large"
+        )
+
+        val values = intArrayOf(75, 85, 100, 110, 125, 150)
+        val selected = values.indexOf(tab.textZoom).coerceAtLeast(2)
+
+        AlertDialog.Builder(this)
+            .setTitle("WEBSITE TEXT SIZE")
+            .setSingleChoiceItems(sizes, selected) { dialog, which ->
+                tab.textZoom = values[which]
+                tab.web.settings.textZoom = values[which]
+
+                Toast.makeText(
+                    this,
+                    "Text size: ${values[which]}%",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                dialog.dismiss()
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    // PAGE ZOOM
+
+    private fun changePageZoom(factor: Float) {
+        val tab = tabs[activeTab]
+        val newZoom = (tab.pageZoom * factor).coerceIn(0.5f, 2f)
+        val actualFactor = newZoom / tab.pageZoom
+
+        if (actualFactor != 1f) {
+            tab.web.zoomBy(actualFactor)
+            tab.pageZoom = newZoom
+        }
+
+        Toast.makeText(
+            this,
+            "Page zoom: ${(tab.pageZoom * 100).toInt()}%",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun showPageZoomSettings() {
+        val options = arrayOf(
+            "Zoom in  (+10%)",
+            "Zoom out  (-10%)",
+            "Reset page zoom"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("PAGE ZOOM")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> changePageZoom(1.1f)
+                    1 -> changePageZoom(1f / 1.1f)
+                    2 -> {
+                        val tab = tabs[activeTab]
+                        tab.web.zoomBy(1f / tab.pageZoom)
+                        tab.pageZoom = 1f
+                        Toast.makeText(
+                            this,
+                            "Page zoom reset",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            .show()
+    }
+
     // SETTINGS
 
     private fun showSettings() {
-
         val tab = tabs[activeTab]
 
         val options = arrayOf(
             if (tab.desktopMode) "✓ Desktop mode" else "Desktop mode",
+            "Website text size",
+            "Page zoom",
             "Clear browsing cache",
             "JavaScript: ${if (tab.web.settings.javaScriptEnabled) "ON" else "OFF"}",
             "About VIBE BROWSER"
@@ -462,12 +546,14 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("VIBE SETTINGS")
             .setItems(options) { _, which ->
-
                 when (which) {
-
                     0 -> setDesktopMode(!tab.desktopMode)
 
-                    1 -> {
+                    1 -> showTextSizeSettings()
+
+                    2 -> showPageZoomSettings()
+
+                    3 -> {
                         tab.web.clearCache(true)
                         Toast.makeText(
                             this,
@@ -476,16 +562,18 @@ class MainActivity : Activity() {
                         ).show()
                     }
 
-                    2 -> {
+                    4 -> {
                         tab.web.settings.javaScriptEnabled =
                             !tab.web.settings.javaScriptEnabled
                         tab.web.reload()
                     }
 
-                    3 -> {
+                    5 -> {
                         AlertDialog.Builder(this)
                             .setTitle("VIBE BROWSER")
-                            .setMessage("YOUR WEB. YOUR WORLD.\nVersion 2.0")
+                            .setMessage(
+                                "YOUR WEB. YOUR WORLD.\n\nVersion 3.0"
+                            )
                             .setPositiveButton("OK", null)
                             .show()
                     }
@@ -504,7 +592,7 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(10, 8, 10, 8)
+            setPadding(dp(9), dp(5), dp(9), dp(5))
             setBackgroundColor(dark)
         }
 
@@ -516,16 +604,17 @@ class MainActivity : Activity() {
         }
 
         val logo = TextView(this).apply {
-            text = "VIBE BROWSER"
-            textSize = 20f
+            text = "VIBE"
+            textSize = 19f
             setTextColor(purple)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
+            letterSpacing = 0.12f
         }
 
         header.addView(
             logo,
-            LinearLayout.LayoutParams(0, 55, 1f)
+            LinearLayout.LayoutParams(0, dp(40), 1f)
         )
 
         tabButton = makeButton("TABS (0)") {
@@ -534,45 +623,74 @@ class MainActivity : Activity() {
 
         header.addView(
             tabButton,
-            LinearLayout.LayoutParams(105, 48)
+            LinearLayout.LayoutParams(dp(90), dp(36)).apply {
+                setMargins(dp(3), 0, dp(3), 0)
+            }
         )
 
         header.addView(
             makeButton("⚙") {
                 showSettings()
             },
-            LinearLayout.LayoutParams(55, 48)
+            LinearLayout.LayoutParams(dp(42), dp(36)).apply {
+                setMargins(dp(3), 0, dp(3), 0)
+            }
         )
 
         header.addView(
             makeButton("+") {
                 createTab(false)
             },
-            LinearLayout.LayoutParams(55, 48)
+            LinearLayout.LayoutParams(dp(42), dp(36)).apply {
+                setMargins(dp(3), 0, 0, 0)
+            }
         )
 
         root.addView(header)
 
-        // SEARCH BAR
+        // COMPACT SEARCH BAR
 
         val searchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(3), 0, dp(3))
         }
 
+        val searchIcon = TextView(this).apply {
+            text = "⌕"
+            textSize = 24f
+            setTextColor(purple)
+            gravity = Gravity.CENTER
+        }
+
+        val searchBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(5), 0)
+            rounded(this, panel, 24f)
+        }
+
+        searchBox.addView(
+            searchIcon,
+            LinearLayout.LayoutParams(dp(30), dp(38))
+        )
+
         address = EditText(this).apply {
-            hint = "Search or enter website..."
-            setHintTextColor(Color.LTGRAY)
+            hint = "Search or enter website"
+            setHintTextColor(Color.rgb(160, 150, 170))
             setTextColor(Color.WHITE)
-            textSize = 15f
+            textSize = 14f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_GO
-            setPadding(15, 5, 15, 5)
-
-            rounded(this, panel)
+            setPadding(dp(5), 0, dp(5), 0)
+            background = null
+            isFocusable = true
+            isFocusableInTouchMode = true
 
             setOnEditorActionListener { _, action, _ ->
-                if (action == EditorInfo.IME_ACTION_GO) {
+                if (action == EditorInfo.IME_ACTION_GO ||
+                    action == EditorInfo.IME_ACTION_DONE
+                ) {
                     openPage(text.toString())
                     true
                 } else {
@@ -581,16 +699,21 @@ class MainActivity : Activity() {
             }
         }
 
-        searchRow.addView(
+        searchBox.addView(
             address,
-            LinearLayout.LayoutParams(0, 52, 1f)
+            LinearLayout.LayoutParams(0, dp(38), 1f)
         )
 
-        searchRow.addView(
+        searchBox.addView(
             makeButton("GO") {
                 openPage(address.text.toString())
             },
-            LinearLayout.LayoutParams(65, 52)
+            LinearLayout.LayoutParams(dp(48), dp(32))
+        )
+
+        searchRow.addView(
+            searchBox,
+            LinearLayout.LayoutParams(0, dp(42), 1f)
         )
 
         root.addView(searchRow)
@@ -602,41 +725,37 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        controls.addView(
-            makeButton("BACK") {
+        val navButtons = listOf(
+            "←" to {
                 if (currentWeb().canGoBack()) currentWeb().goBack()
             },
-            LinearLayout.LayoutParams(0, 45, 1f)
-        )
-
-        controls.addView(
-            makeButton("NEXT") {
+            "→" to {
                 if (currentWeb().canGoForward()) currentWeb().goForward()
             },
-            LinearLayout.LayoutParams(0, 45, 1f)
-        )
-
-        controls.addView(
-            makeButton("HOME") {
+            "HOME" to {
                 homePage(currentWeb())
                 address.setText("")
             },
-            LinearLayout.LayoutParams(0, 45, 1f)
-        )
-
-        controls.addView(
-            makeButton("RELOAD") {
+            "↻" to {
                 currentWeb().reload()
             },
-            LinearLayout.LayoutParams(0, 45, 1f)
+            "PRIVATE" to {
+                createTab(true)
+            }
         )
 
-        controls.addView(
-            makeButton("PRIVATE") {
-                createTab(true)
-            },
-            LinearLayout.LayoutParams(0, 45, 1f)
-        )
+        navButtons.forEach { item ->
+            controls.addView(
+                makeButton(item.first, item.second),
+                LinearLayout.LayoutParams(
+                    0,
+                    dp(34),
+                    if (item.first == "PRIVATE") 1.3f else 1f
+                ).apply {
+                    setMargins(dp(2), 0, dp(2), dp(3))
+                }
+            )
+        }
 
         root.addView(controls)
 
@@ -658,11 +777,55 @@ class MainActivity : Activity() {
         createTab(false)
     }
 
+    // DESKTOP KEYBOARD SHORTCUTS
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.isCtrlPressed) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_L -> {
+                    address.requestFocus()
+                    address.selectAll()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_T -> {
+                    createTab(false)
+                    return true
+                }
+
+                KeyEvent.KEYCODE_W -> {
+                    closeTab()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_R -> {
+                    currentWeb().reload()
+                    return true
+                }
+            }
+        }
+
+        if (event.action == KeyEvent.ACTION_DOWN && event.isAltPressed) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (currentWeb().canGoBack()) currentWeb().goBack()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (currentWeb().canGoForward()) currentWeb().goForward()
+                    return true
+                }
+            }
+        }
+
+        return super.dispatchKeyEvent(event)
+    }
+
     // BACK BUTTON
 
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
-
         if (tabs.isNotEmpty() && currentWeb().canGoBack()) {
             currentWeb().goBack()
         } else {
@@ -673,15 +836,12 @@ class MainActivity : Activity() {
     // CLEANUP
 
     override fun onDestroy() {
-
         tabs.forEach {
             it.web.stopLoading()
             it.web.destroy()
         }
 
         tabs.clear()
-
         super.onDestroy()
     }
 }
-
