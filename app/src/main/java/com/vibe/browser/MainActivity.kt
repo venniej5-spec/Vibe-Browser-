@@ -539,8 +539,9 @@ private fun createTab(isPrivate: Boolean = false) {
     }
 
     // TAB MANAGER
+private fun showTabs() {
 
-    private fun showTabs() {
+    var dialog: AlertDialog? = null
 
     val content = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -570,9 +571,12 @@ private fun createTab(isPrivate: Boolean = false) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(7), dp(7), dp(7))
+
             rounded(
                 this,
-                if (index == activeTab) Color.rgb(65, 35, 90) else panel,
+                if (index == activeTab)
+                    Color.rgb(65, 35, 90)
+                else panel,
                 13
             )
         }
@@ -622,19 +626,101 @@ private fun createTab(isPrivate: Boolean = false) {
 
         val closeButton = makeButton("✕") {
             if (tabs.size > 1) {
-                if (index == activeTab) {
-                    closeTab()
-                } else {
-                    val removed = tabs.removeAt(index)
-                    removed.web.stopLoading()
-                    removed.web.destroy()
+                dialog?.dismiss()
 
-                    if (index < activeTab) {
-                        activeTab--
-                    }
+                val removed = tabs.removeAt(index)
+                removed.web.stopLoading()
+                removed.web.destroy()
 
-                    switchTab(activeTab)
+                if (index < activeTab) {
+                    activeTab--
+                } else if (index == activeTab && activeTab >= tabs.size) {
+                    activeTab = tabs.size - 1
                 }
+
+                switchTab(activeTab)
+                showTabs()
+
+            } else {
+                Toast.makeText(
+                    this,
+                    "Keep at least one normal tab open",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        card.addView(
+            closeButton,
+            LinearLayout.LayoutParams(dp(38), dp(36))
+        )
+
+        card.setOnClickListener {
+            dialog?.dismiss()
+            switchTab(index)
+        }
+
+        tabList.addView(
+            card,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(62)
+            ).apply {
+                bottomMargin = dp(7)
+            }
+        )
+    }
+
+    scroll.addView(tabList)
+
+    content.addView(
+        scroll,
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        )
+    )
+
+    val actions = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        setPadding(0, dp(10), 0, 0)
+    }
+
+    val newTabButton = makeButton("+  New tab") {
+        dialog?.dismiss()
+        createTab(false)
+    }
+
+    val privateButton = makeButton("◉  Private") {
+        dialog?.dismiss()
+        launchPrivateWindow()
+    }
+
+    actions.addView(
+        newTabButton,
+        LinearLayout.LayoutParams(0, dp(43), 1f).apply {
+            setMargins(0, 0, dp(5), 0)
+        }
+    )
+
+    actions.addView(
+        privateButton,
+        LinearLayout.LayoutParams(0, dp(43), 1f).apply {
+            setMargins(dp(5), 0, 0, 0)
+        }
+    )
+
+    content.addView(actions)
+
+    dialog = AlertDialog.Builder(this)
+        .setView(content)
+        .setNegativeButton("Done", null)
+        .create()
+
+    dialog?.show()
+}  }
 
                 // Refresh the tab manager after closing.
                 showTabs()
