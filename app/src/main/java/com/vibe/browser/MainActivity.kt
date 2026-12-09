@@ -15,7 +15,9 @@ import android.view.animation.AlphaAnimation
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
+import android.content.res.ColorStateList
 import java.net.URLEncoder
+import java.io.ByteArrayInputStream
 
 class MainActivity : Activity() {
 
@@ -36,6 +38,9 @@ class MainActivity : Activity() {
     private lateinit var tabButton: Button
 
     private var settingsOpen = false
+    private var adBlockEnabled = false
+
+    private val browsingHistory = mutableListOf<Pair<String, String>>()
 
     private data class BrowserTab(
         val web: WebView,
@@ -43,8 +48,7 @@ class MainActivity : Activity() {
         var isPrivate: Boolean = false,
         var desktopMode: Boolean = true,
         var mobileUserAgent: String = "",
-        var textZoom: Int = 100,
-        var pageZoom: Float = 1f
+        var pageZoom: Float = 0.85f
     )
 
     private val tabs = mutableListOf<BrowserTab>()
@@ -67,7 +71,7 @@ class MainActivity : Activity() {
 
         return Button(this).apply {
             text = label
-            textSize = 12f
+            textSize = 13f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             isAllCaps = false
@@ -77,7 +81,7 @@ class MainActivity : Activity() {
             minimumHeight = 0
             includeFontPadding = false
             gravity = Gravity.CENTER
-            setPadding(dp(3), 0, dp(3), 0)
+            setPadding(dp(2), 0, dp(2), 0)
             backgroundTintList = null
             stateListAnimator = null
 
@@ -102,7 +106,7 @@ class MainActivity : Activity() {
 
     private fun updateTabButton() {
         if (::tabButton.isInitialized) {
-            tabButton.text = "TABS (${tabs.size})"
+            tabButton.text = tabs.size.toString()
         }
     }
 
@@ -209,13 +213,11 @@ class MainActivity : Activity() {
             font-size: 11px;
             font-weight: bold;
             gap: 5px;
-            transition: 0.2s;
         }
 
         a:hover, a:focus {
             outline: 2px solid #b66aff;
             background: #49245f;
-            transform: scale(1.04);
         }
 
         .emoji { font-size: 20px; }
@@ -227,10 +229,6 @@ class MainActivity : Activity() {
             letter-spacing: 2px;
         }
 
-        @media(max-width: 500px) {
-            .logo { font-size: 35px; }
-            .shortcuts { grid-template-columns: repeat(2, 90px); }
-        }
         </style>
         </head>
         <body>
@@ -265,6 +263,34 @@ class MainActivity : Activity() {
         )
     }
 
+    // BASIC ADBLOCK
+
+    private fun isBlockedAdUrl(url: String): Boolean {
+        if (!adBlockEnabled) return false
+
+        val host = try {
+            android.net.Uri.parse(url).host?.lowercase() ?: return false
+        } catch (_: Exception) {
+            return false
+        }
+
+        val blockedHosts = listOf(
+            "doubleclick.net",
+            "googlesyndication.com",
+            "googleadservices.com",
+            "adservice.google.com",
+            "adnxs.com",
+            "taboola.com",
+            "outbrain.com",
+            "popads.net",
+            "popcash.net"
+        )
+
+        return blockedHosts.any {
+            host == it || host.endsWith(".$it")
+        }
+    }
+
     // CREATE TABS
 
     private fun createTab(isPrivate: Boolean = false) {
@@ -275,13 +301,21 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = !isPrivate
             loadsImagesAutomatically = true
+
             useWideViewPort = true
             loadWithOverviewMode = true
+
             setSupportZoom(true)
             builtInZoomControls = true
             displayZoomControls = false
+
             textZoom = 100
             mediaPlaybackRequiresUserGesture = true
+
+            if (isPrivate) {
+                cacheMode = WebSettings.LOAD_NO_CACHE
+                saveFormData = false
+            }
         }
 
         web.isClickable = true
@@ -289,8 +323,6 @@ class MainActivity : Activity() {
         web.isFocusableInTouchMode = true
 
         if (isPrivate) {
-            web.settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            web.settings.saveFormData = false
             web.clearCache(true)
             web.clearHistory()
         }
@@ -312,14 +344,33 @@ class MainActivity : Activity() {
                 request: WebResourceRequest?
             ): Boolean = false
 
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+
+                val url = request?.url?.toString() ?: return null
+
+                if (isBlockedAdUrl(url)) {
+                    return WebResourceResponse(
+                        "text/plain",
+                        "UTF-8",
+                        ByteArrayInputStream(ByteArray(0))
+                    )
+                }
+
+                return null
+            }
+
             override fun onPageStarted(
                 view: WebView?,
                 url: String?,
                 favicon: android.graphics.Bitmap?
             ) {
-                if (tabs.indexOf(tab) == activeTab &&
-                    url != "https://vibe.home/") {
-                    address.setText(url ?: "")
+                if (tabs.indexOf(tab) == activeTab) {
+                    address.setText(
+                        if (url == "https://vibe.home/") "" else url ?: ""
+                    )
                 }
             }
 
@@ -327,10 +378,27 @@ class MainActivity : Activity() {
                 view: WebView?,
                 url: String?
             ) {
-                if (tabs.indexOf(tab) == activeTab &&
-                    url != "https://vibe.home/") {
-                    address.setText(url ?: "")
+                if (tabs.indexOf(tab) == activeTab) {
+                    address.setText(
+                        if (url == "https://vibe.home/") "" else url ?: ""
+                    )
                 }
+
+                if (!tab.isPrivate &&
+                    !url.isNullOrBlank() &&
+                    url != "https://vibe.home/"
+                ) {
+                    val title = tab.title.ifBlank { url }
+                    browsingHistory.removeAll { it.first == url }
+                    browsingHistory.add(0, Pair(url, title))
+
+                    if (browsingHistory.size > 100) {
+                        browsingHistory.removeAt(browsingHistory.lastIndex)
+                    }
+                }
+
+                // Keep desktop pages at the selected zoom level.
+                view?.setInitialScale((tab.pageZoom * 100).toInt())
             }
         }
 
@@ -375,27 +443,28 @@ class MainActivity : Activity() {
         updateTabButton()
     }
 
-    // TABS PAGE
+    // TAB MANAGER
 
     private fun showTabs() {
 
         val names = tabs.mapIndexed { index, tab ->
             val type = if (tab.isPrivate) "PRIVATE" else "NORMAL"
-            "${index + 1}. [$type] ${tab.title}"
+            val active = if (index == activeTab) "  ✓" else ""
+            "${index + 1}. [$type] ${tab.title}$active"
         }.toTypedArray()
 
         AlertDialog.Builder(this)
-            .setTitle("VIBE TABS")
+            .setTitle("YOUR TABS")
             .setItems(names) { _, which ->
                 switchTab(which)
             }
-            .setPositiveButton("NEW TAB") { _, _ ->
+            .setPositiveButton("+ NEW TAB") { _, _ ->
                 createTab(false)
             }
-            .setNeutralButton("PRIVATE TAB") { _, _ ->
+            .setNeutralButton("PRIVATE MODE") { _, _ ->
                 createTab(true)
             }
-            .setNegativeButton("CLOSE TAB") { _, _ ->
+            .setNegativeButton("CLOSE CURRENT TAB") { _, _ ->
                 closeTab()
             }
             .show()
@@ -432,6 +501,213 @@ class MainActivity : Activity() {
         switchTab(next)
     }
 
+    // HISTORY
+
+    private fun showHistory() {
+
+        if (browsingHistory.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("HISTORY")
+                .setMessage("No browsing history yet.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+
+        val entries = browsingHistory.map {
+            "${it.second}\n${it.first}"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("BROWSING HISTORY")
+            .setItems(entries) { _, which ->
+                openPage(browsingHistory[which].first)
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
+    }
+
+    // DELETE BROWSING HISTORY
+
+    private fun deleteBrowsingHistory() {
+
+        AlertDialog.Builder(this)
+            .setTitle("Delete browsing data?")
+            .setMessage(
+                "This will clear saved browsing history, cache, cookies and website data."
+            )
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("DELETE") { _, _ ->
+
+                browsingHistory.clear()
+
+                tabs.forEach {
+                    it.web.clearHistory()
+                    it.web.clearCache(true)
+                    it.web.clearFormData()
+                }
+
+                CookieManager.getInstance().removeAllCookies(null)
+                CookieManager.getInstance().flush()
+
+                WebStorage.getInstance().deleteAllData()
+
+                Toast.makeText(
+                    this,
+                    "Browsing data deleted",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .show()
+    }
+
+    // ADBLOCK
+
+    private fun showAdBlock() {
+
+        val options = arrayOf(
+            "Enable AdBlock",
+            "Disable AdBlock"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("VIBE ADBLOCK")
+            .setMessage(
+                if (adBlockEnabled)
+                    "AdBlock is currently ON."
+                else
+                    "AdBlock is currently OFF."
+            )
+            .setItems(options) { _, which ->
+
+                adBlockEnabled = which == 0
+
+                Toast.makeText(
+                    this,
+                    if (adBlockEnabled)
+                        "AdBlock enabled"
+                    else
+                        "AdBlock disabled",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                currentWeb().reload()
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
+    }
+
+    // ACCOUNT
+
+    private fun showAccount() {
+
+        val options = arrayOf(
+            "Google account",
+            "Microsoft account"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("SIGN IN")
+            .setMessage("Choose an account provider.")
+            .setItems(options) { _, which ->
+
+                when (which) {
+                    0 -> openPage("https://accounts.google.com/")
+                    1 -> openPage("https://login.live.com/")
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    // THREE-LINE MENU
+
+    private fun showMenu(anchor: View) {
+
+        val menu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            rounded(this, panel, 16)
+        }
+
+        fun addMenuItem(label: String, action: () -> Unit) {
+
+            val item = makeButton(label) {
+                action()
+            }
+
+            item.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            item.textSize = 13f
+            setMenuPadding(item)
+
+            menu.addView(
+                item,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(42)
+                ).apply {
+                    bottomMargin = dp(3)
+                }
+            )
+        }
+
+        addMenuItem("◷    History") {
+            showHistory()
+        }
+
+        addMenuItem("⚙    Settings") {
+            showSettingsPage()
+        }
+
+        addMenuItem("◈    AdBlock") {
+            showAdBlock()
+        }
+
+        addMenuItem("♙    Account") {
+            showAccount()
+        }
+
+        val divider = View(this).apply {
+            setBackgroundColor(Color.rgb(75, 60, 88))
+        }
+
+        menu.addView(
+            divider,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(1)
+            ).apply {
+                setMargins(dp(5), dp(5), dp(5), dp(5))
+            }
+        )
+
+        addMenuItem("▤    Delete browsing history") {
+            deleteBrowsingHistory()
+        }
+
+        val popup = PopupWindow(
+            menu,
+            dp(220),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        )
+
+        popup.setBackgroundDrawable(
+            GradientDrawable().apply {
+                setColor(panel)
+                cornerRadius = dp(16).toFloat()
+            }
+        )
+
+        popup.elevation = dp(12).toFloat()
+        popup.isOutsideTouchable = true
+        popup.showAsDropDown(anchor, -dp(170), dp(4))
+    }
+
+    private fun setMenuPadding(button: Button) {
+        button.setPadding(dp(12), 0, dp(8), 0)
+    }
+
     // DESKTOP MODE
 
     private fun setDesktopMode(enabled: Boolean) {
@@ -455,14 +731,22 @@ class MainActivity : Activity() {
         tab.web.reload()
     }
 
-    // SIZE CONTROLS
+    // PAGE ZOOM
 
-    private fun sizeRow(
-        label: String,
-        getValue: () -> Int,
-        decrease: () -> Unit,
-        increase: () -> Unit
-    ): LinearLayout {
+    private fun changePageSize(amount: Float) {
+
+        val tab = tabs[activeTab]
+
+        val newZoom = (tab.pageZoom + amount).coerceIn(0.5f, 1.5f)
+        val factor = newZoom / tab.pageZoom
+
+        if (factor != 1f) {
+            tab.web.zoomBy(factor)
+            tab.pageZoom = newZoom
+        }
+    }
+
+    private fun zoomRow(): LinearLayout {
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -471,69 +755,53 @@ class MainActivity : Activity() {
             rounded(this, panel, 13)
         }
 
-        val name = TextView(this).apply {
-            text = label
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
+        val label = TextView(this).apply {
+            text = "Page zoom"
+            textSize = 13f
+            setTextColor(Color.WHITE)
         }
 
         val percent = TextView(this).apply {
-            text = "${getValue()}%"
-            textSize = 13f
+            text = "${(tabs[activeTab].pageZoom * 100).toInt()}%"
+            textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(purple)
             gravity = Gravity.CENTER
         }
 
         val minus = makeButton("−") {
-            decrease()
-            percent.text = "${getValue()}%"
+            changePageSize(-0.05f)
+            percent.text =
+                "${(tabs[activeTab].pageZoom * 100).toInt()}%"
         }
 
         val plus = makeButton("+") {
-            increase()
-            percent.text = "${getValue()}%"
+            changePageSize(0.05f)
+            percent.text =
+                "${(tabs[activeTab].pageZoom * 100).toInt()}%"
         }
 
         row.addView(
-            name,
-            LinearLayout.LayoutParams(0, dp(35), 1f)
+            label,
+            LinearLayout.LayoutParams(0, dp(38), 1f)
         )
 
         row.addView(
             minus,
-            LinearLayout.LayoutParams(dp(38), dp(32))
+            LinearLayout.LayoutParams(dp(40), dp(34))
         )
 
         row.addView(
             percent,
-            LinearLayout.LayoutParams(dp(57), dp(35))
+            LinearLayout.LayoutParams(dp(65), dp(38))
         )
 
         row.addView(
             plus,
-            LinearLayout.LayoutParams(dp(38), dp(32))
+            LinearLayout.LayoutParams(dp(40), dp(34))
         )
 
         return row
-    }
-
-    private fun changeTextSize(amount: Int) {
-        val tab = tabs[activeTab]
-        tab.textZoom = (tab.textZoom + amount).coerceIn(50, 200)
-        tab.web.settings.textZoom = tab.textZoom
-    }
-
-    private fun changePageSize(amount: Float) {
-        val tab = tabs[activeTab]
-
-        val newZoom = (tab.pageZoom + amount).coerceIn(0.5f, 2f)
-        val factor = newZoom / tab.pageZoom
-
-        if (factor != 1f) {
-            tab.web.zoomBy(factor)
-            tab.pageZoom = newZoom
-        }
     }
 
     // SETTINGS PAGE
@@ -566,10 +834,10 @@ class MainActivity : Activity() {
         }
 
         header.addView(
-            makeButton("← BACK") {
+            makeButton("←") {
                 showBrowser()
             },
-            LinearLayout.LayoutParams(dp(85), dp(36))
+            LinearLayout.LayoutParams(dp(45), dp(36))
         )
 
         header.addView(
@@ -592,28 +860,8 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, dp(20))
         }
 
-        content.addView(settingsTitle("APPEARANCE"))
-
-        content.addView(
-            sizeRow(
-                "Website text size",
-                { tabs[activeTab].textZoom },
-                { changeTextSize(-5) },
-                { changeTextSize(5) }
-            )
-        )
-
-        val gap1 = View(this)
-        content.addView(gap1, LinearLayout.LayoutParams(1, dp(9)))
-
-        content.addView(
-            sizeRow(
-                "Page size / Zoom",
-                { (tabs[activeTab].pageZoom * 100).toInt() },
-                { changePageSize(-0.1f) },
-                { changePageSize(0.1f) }
-            )
-        )
+        content.addView(settingsTitle("PAGE DISPLAY"))
+        content.addView(zoomRow())
 
         content.addView(settingsTitle("BROWSING"))
 
@@ -622,7 +870,7 @@ class MainActivity : Activity() {
             textSize = 13f
             setTextColor(Color.WHITE)
             isChecked = tabs[activeTab].desktopMode
-            buttonTintList = android.content.res.ColorStateList.valueOf(purple)
+            buttonTintList = ColorStateList.valueOf(purple)
 
             setOnCheckedChangeListener { _, checked ->
                 setDesktopMode(checked)
@@ -636,7 +884,7 @@ class MainActivity : Activity() {
             textSize = 13f
             setTextColor(Color.WHITE)
             isChecked = currentWeb().settings.javaScriptEnabled
-            buttonTintList = android.content.res.ColorStateList.valueOf(purple)
+            buttonTintList = ColorStateList.valueOf(purple)
 
             setOnCheckedChangeListener { _, checked ->
                 currentWeb().settings.javaScriptEnabled = checked
@@ -646,27 +894,26 @@ class MainActivity : Activity() {
 
         content.addView(jsSwitch)
 
+        val adSwitch = Switch(this).apply {
+            text = "Basic AdBlock"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            isChecked = adBlockEnabled
+            buttonTintList = ColorStateList.valueOf(purple)
+
+            setOnCheckedChangeListener { _, checked ->
+                adBlockEnabled = checked
+                currentWeb().reload()
+            }
+        }
+
+        content.addView(adSwitch)
+
         content.addView(settingsTitle("PRIVACY & DATA"))
 
         content.addView(
-            makeSettingsButton("Clear browsing cache") {
-                currentWeb().clearCache(true)
-                Toast.makeText(
-                    this,
-                    "Cache cleared",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
-
-        content.addView(
-            makeSettingsButton("Clear current tab history") {
-                currentWeb().clearHistory()
-                Toast.makeText(
-                    this,
-                    "History cleared for this tab",
-                    Toast.LENGTH_SHORT
-                ).show()
+            makeSettingsButton("Delete browsing history") {
+                deleteBrowsingHistory()
             }
         )
 
@@ -677,7 +924,7 @@ class MainActivity : Activity() {
                 AlertDialog.Builder(this)
                     .setTitle("VIBE BROWSER")
                     .setMessage(
-                        "YOUR WEB. YOUR WORLD.\n\nVersion 4.0\n\nBuilt for a better browsing experience."
+                        "YOUR WEB. YOUR WORLD.\n\nVersion 5.0\n\nBuilt for a better browsing experience."
                     )
                     .setPositiveButton("OK", null)
                     .show()
@@ -756,93 +1003,66 @@ class MainActivity : Activity() {
 
         browserScreen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(7), dp(3), dp(7), dp(3))
+            setPadding(dp(7), dp(5), dp(7), dp(3))
             setBackgroundColor(dark)
         }
 
-        // HEADER
+        // MAIN TOOLBAR
 
-        val header = LinearLayout(this).apply {
+        val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val logo = TextView(this).apply {
-            text = "VIBE"
-            textSize = 17f
-            setTextColor(purple)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER_VERTICAL
-            letterSpacing = 0.12f
-        }
+        // BACK
 
-        header.addView(
-            logo,
-            LinearLayout.LayoutParams(0, dp(34), 1f)
-        )
-
-        tabButton = makeButton("TABS (0)") {
-            showTabs()
-        }
-
-        header.addView(
-            tabButton,
-            LinearLayout.LayoutParams(dp(82), dp(31)).apply {
-                setMargins(dp(2), 0, dp(2), 0)
+        toolbar.addView(
+            makeButton("‹") {
+                if (currentWeb().canGoBack()) currentWeb().goBack()
+            },
+            LinearLayout.LayoutParams(dp(34), dp(36)).apply {
+                setMargins(0, 0, dp(3), 0)
             }
         )
 
-        header.addView(
-            makeButton("⚙") {
-                showSettingsPage()
+        // FORWARD
+
+        toolbar.addView(
+            makeButton("›") {
+                if (currentWeb().canGoForward()) currentWeb().goForward()
             },
-            LinearLayout.LayoutParams(dp(38), dp(31)).apply {
-                setMargins(dp(2), 0, dp(2), 0)
+            LinearLayout.LayoutParams(dp(34), dp(36)).apply {
+                setMargins(0, 0, dp(3), 0)
             }
         )
 
-        header.addView(
-            makeButton("+") {
-                createTab(false)
+        // HOME
+
+        toolbar.addView(
+            makeButton("⌂") {
+                homePage(currentWeb())
+                address.setText("")
             },
-            LinearLayout.LayoutParams(dp(38), dp(31))
+            LinearLayout.LayoutParams(dp(34), dp(36)).apply {
+                setMargins(0, 0, dp(5), 0)
+            }
         )
 
-        browserScreen.addView(header)
-
-        // BLACK SEARCH BAR
-
-        val searchRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(3), 0, dp(3))
-        }
+        // ADDRESS BAR
 
         val searchBox = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, dp(4), 0)
-            rounded(this, black, 22)
+            setPadding(dp(9), 0, dp(4), 0)
+            rounded(this, black, 20)
             elevation = dp(2).toFloat()
         }
-
-        val searchIcon = TextView(this).apply {
-            text = "⌕"
-            textSize = 23f
-            setTextColor(purple)
-            gravity = Gravity.CENTER
-        }
-
-        searchBox.addView(
-            searchIcon,
-            LinearLayout.LayoutParams(dp(28), dp(34))
-        )
 
         address = EditText(this).apply {
             hint = "Search or enter website"
             setHintTextColor(Color.rgb(135, 130, 145))
             setTextColor(Color.WHITE)
-            textSize = 13f
+            textSize = 12f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_GO
             setPadding(dp(5), 0, dp(5), 0)
@@ -863,74 +1083,70 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(35), 1f)
         )
 
-       
         val goButton = makeButton("GO") {
             openPage(address.text.toString())
         }
 
-        rounded(goButton, purple, 18)
-
-        goButton.setOnFocusChangeListener { view, focused ->
-            rounded(
-                view,
-                if (focused) Color.rgb(215, 145, 255)
-                else purple,
-                18
-            )
-        }
+        rounded(goButton, purple, 16)
 
         searchBox.addView(
             goButton,
-            LinearLayout.LayoutParams(dp(45), dp(29))
+            LinearLayout.LayoutParams(dp(42), dp(29))
         )
 
-        searchRow.addView(
+        toolbar.addView(
             searchBox,
-            LinearLayout.LayoutParams(0, dp(39), 1f)
-        )
-
-        browserScreen.addView(searchRow)
-
-        // NAVIGATION
-
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-
-        val navButtons = listOf(
-            "←" to {
-                if (currentWeb().canGoBack()) currentWeb().goBack()
-            },
-            "→" to {
-                if (currentWeb().canGoForward()) currentWeb().goForward()
-            },
-            "HOME" to {
-                homePage(currentWeb())
-                address.setText("")
-            },
-            "↻" to {
-                currentWeb().reload()
-            },
-            "PRIVATE" to {
-                createTab(true)
+            LinearLayout.LayoutParams(0, dp(37), 1f).apply {
+                setMargins(dp(2), 0, dp(5), 0)
             }
         )
 
-        navButtons.forEach { item ->
-            controls.addView(
-                makeButton(item.first, item.second),
-                LinearLayout.LayoutParams(
-                    0,
-                    dp(29),
-                    if (item.first == "PRIVATE") 1.3f else 1f
-                ).apply {
-                    setMargins(dp(2), 0, dp(2), dp(2))
-                }
-            )
+        // CIRCULAR LIVE TAB COUNTER
+
+        tabButton = makeButton("1") {
+            showTabs()
         }
 
-        browserScreen.addView(controls)
+        tabButton.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(panel)
+            setStroke(dp(1), purple)
+        }
+
+        toolbar.addView(
+            tabButton,
+            LinearLayout.LayoutParams(dp(35), dp(35)).apply {
+                setMargins(dp(2), 0, dp(3), 0)
+            }
+        )
+
+        // THREE-LINE MENU
+
+        val menuButton = makeButton("☰") {
+            showMenu(menuButtonReference)
+        }
+
+        menuButtonReference = menuButton
+
+        toolbar.addView(
+            menuButton,
+            LinearLayout.LayoutParams(dp(36), dp(35)).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            }
+        )
+
+        // PLUS BUTTON AFTER MENU
+
+        toolbar.addView(
+            makeButton("+") {
+                createTab(false)
+            },
+            LinearLayout.LayoutParams(dp(35), dp(35)).apply {
+                setMargins(dp(2), 0, 0, 0)
+            }
+        )
+
+        browserScreen.addView(toolbar)
 
         // WEB PAGE
 
@@ -942,7 +1158,9 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
                 1f
-            )
+            ).apply {
+                topMargin = dp(5)
+            }
         )
 
         root.addView(
@@ -957,6 +1175,8 @@ class MainActivity : Activity() {
 
         createTab(false)
     }
+
+    private lateinit var menuButtonReference: View
 
     // KEYBOARD SHORTCUTS
 
@@ -1033,6 +1253,8 @@ class MainActivity : Activity() {
 
         if (tabs.isNotEmpty() && currentWeb().canGoBack()) {
             currentWeb().goBack()
+        } else if (tabs.size > 1) {
+            closeTab()
         } else {
             super.onBackPressed()
         }
