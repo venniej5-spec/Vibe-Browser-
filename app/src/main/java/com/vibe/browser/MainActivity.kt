@@ -1,6 +1,6 @@
 
 package com.vibe.browser
-
+import android.content.Intent
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
@@ -104,47 +104,125 @@ class MainActivity : Activity() {
             }
         }
     }
+private fun createTab(isPrivate: Boolean = false) {
 
-    private fun currentWeb(): WebView = tabs[activeTab].web
+    // Private browsing uses a separate window and data profile.
+    if (isPrivate) {
+        launchPrivateWindow()
+        return
+    }
 
-    private fun updateTabButton() {
-        if (::tabButton.isInitialized) {
-            tabButton.text = tabs.size.toString()
+    val web = WebView(this)
+
+    web.settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        loadsImagesAutomatically = true
+
+        useWideViewPort = true
+        loadWithOverviewMode = true
+
+        setSupportZoom(true)
+        builtInZoomControls = true
+        displayZoomControls = false
+
+        textZoom = 100
+        mediaPlaybackRequiresUserGesture = true
+        userAgentString = desktopUA
+    }
+
+    web.isClickable = true
+    web.isFocusable = true
+    web.isFocusableInTouchMode = true
+
+    val tab = BrowserTab(
+        web = web,
+        isPrivate = false,
+        mobileUserAgent = web.settings.userAgentString
+    )
+
+    web.settings.textZoom = tab.textZoom
+
+    tabs.add(tab)
+
+    web.webViewClient = object : WebViewClient() {
+
+        override fun shouldOverrideUrlLoading(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): Boolean = false
+
+        override fun shouldInterceptRequest(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): WebResourceResponse? {
+
+            val url = request?.url?.toString() ?: return null
+
+            if (isBlockedAdUrl(url)) {
+                return WebResourceResponse(
+                    "text/plain",
+                    "UTF-8",
+                    ByteArrayInputStream(ByteArray(0))
+                )
+            }
+
+            return null
+        }
+
+        override fun onPageStarted(
+            view: WebView?,
+            url: String?,
+            favicon: android.graphics.Bitmap?
+        ) {
+            if (tabs.indexOf(tab) == activeTab) {
+                address.setText(
+                    if (url == "https://vibe.home/") "" else url ?: ""
+                )
+            }
+        }
+
+        override fun onPageFinished(
+            view: WebView?,
+            url: String?
+        ) {
+            if (tabs.indexOf(tab) == activeTab) {
+                address.setText(
+                    if (url == "https://vibe.home/") "" else url ?: ""
+                )
+            }
+
+            if (!url.isNullOrBlank() && url != "https://vibe.home/") {
+                browsingHistory.removeAll { it.first == url }
+                browsingHistory.add(
+                    0,
+                    Pair(url, tab.title.ifBlank { url })
+                )
+
+                if (browsingHistory.size > 100) {
+                    browsingHistory.removeAt(browsingHistory.lastIndex)
+                }
+            }
+
+            view?.setInitialScale((tab.pageZoom * 100).toInt())
         }
     }
 
-    private fun animateView(view: View) {
-        val animation = AlphaAnimation(0.65f, 1f)
-        animation.duration = 180
-        view.startAnimation(animation)
-    }
+    web.webChromeClient = object : WebChromeClient() {
 
-    // SEARCH
-
-    private fun openPage(value: String) {
-        val query = value.trim()
-        if (query.isEmpty()) return
-
-        val url = when {
-            query.startsWith("https://", true) ||
-            query.startsWith("http://", true) -> query
-
-            query.contains(" ") ->
-                "https://www.google.com/search?q=" +
-                URLEncoder.encode(query, "UTF-8")
-
-            query.contains(".") ->
-                "https://$query"
-
-            else ->
-                "https://www.google.com/search?q=" +
-                URLEncoder.encode(query, "UTF-8")
+        override fun onReceivedTitle(
+            view: WebView?,
+            title: String?
+        ) {
+            tab.title = title ?: "New Tab"
+            updateTabButton()
         }
-
-        currentWeb().loadUrl(url)
-        currentWeb().requestFocus()
     }
 
+    switchTab(tabs.size - 1)
+    homePage(web)
+    updateTabButton()
+}
     // HOMEPAGE
 
     private fun homePage(web: WebView) {
@@ -464,29 +542,182 @@ class MainActivity : Activity() {
 
     private fun showTabs() {
 
-        val names = tabs.mapIndexed { index, tab ->
-            val type = if (tab.isPrivate) "PRIVATE" else "NORMAL"
-            val active = if (index == activeTab) "  ✓" else ""
-            "${index + 1}. [$type] ${tab.title}$active"
-        }.toTypedArray()
-
-        AlertDialog.Builder(this)
-            .setTitle("YOUR TABS")
-            .setItems(names) { _, which ->
-                switchTab(which)
-            }
-            .setPositiveButton("+ NEW TAB") { _, _ ->
-                createTab(false)
-            }
-            .setNeutralButton("PRIVATE MODE") { _, _ ->
-                createTab(true)
-            }
-            .setNegativeButton("CLOSE CURRENT TAB") { _, _ ->
-                closeTab()
-            }
-            .show()
+    val content = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        setBackgroundColor(dark)
     }
 
+    val heading = TextView(this).apply {
+        text = "YOUR TABS"
+        textSize = 18f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Color.WHITE)
+        setPadding(0, 0, 0, dp(12))
+    }
+
+    content.addView(heading)
+
+    val scroll = ScrollView(this)
+
+    val tabList = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    tabs.forEachIndexed { index, tab ->
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(7), dp(7), dp(7))
+            rounded(
+                this,
+                if (index == activeTab) Color.rgb(65, 35, 90) else panel,
+                13
+            )
+        }
+
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), 0, dp(5), 0)
+        }
+
+        val tabTitle = TextView(this).apply {
+            text = tab.title.ifBlank { "New Tab" }
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+
+        val tabAddress = TextView(this).apply {
+            text = tab.web.url ?: "New tab"
+            textSize = 10f
+            setTextColor(Color.LTGRAY)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+
+        details.addView(tabTitle)
+        details.addView(tabAddress)
+
+        card.addView(
+            details,
+            LinearLayout.LayoutParams(0, dp(45), 1f)
+        )
+
+        val selectedLabel = TextView(this).apply {
+            text = if (index == activeTab) "✓" else ""
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(purple)
+            gravity = Gravity.CENTER
+        }
+
+        card.addView(
+            selectedLabel,
+            LinearLayout.LayoutParams(dp(25), dp(38))
+        )
+
+        val closeButton = makeButton("✕") {
+            if (tabs.size > 1) {
+                if (index == activeTab) {
+                    closeTab()
+                } else {
+                    val removed = tabs.removeAt(index)
+                    removed.web.stopLoading()
+                    removed.web.destroy()
+
+                    if (index < activeTab) {
+                        activeTab--
+                    }
+
+                    switchTab(activeTab)
+                }
+
+                // Refresh the tab manager after closing.
+                showTabs()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Keep at least one normal tab open",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        card.addView(
+            closeButton,
+            LinearLayout.LayoutParams(dp(38), dp(36))
+        )
+
+        card.setOnClickListener {
+            switchTab(index)
+            // The dialog is dismissed by the button below.
+        }
+
+        tabList.addView(
+            card,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(62)
+            ).apply {
+                bottomMargin = dp(7)
+            }
+        )
+    }
+
+    scroll.addView(tabList)
+
+    content.addView(
+        scroll,
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        )
+    )
+
+    val actions = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        setPadding(0, dp(10), 0, 0)
+    }
+
+    val newTabButton = makeButton("+  New tab") {
+        createTab(false)
+        dialog?.dismiss()
+    }
+
+    val privateButton = makeButton("◉  Private") {
+        launchPrivateWindow()
+        dialog?.dismiss()
+    }
+
+    actions.addView(
+        newTabButton,
+        LinearLayout.LayoutParams(0, dp(43), 1f).apply {
+            setMargins(0, 0, dp(5), 0)
+        }
+    )
+
+    actions.addView(
+        privateButton,
+        LinearLayout.LayoutParams(0, dp(43), 1f).apply {
+            setMargins(dp(5), 0, 0, 0)
+        }
+    )
+
+    content.addView(actions)
+
+    dialog = AlertDialog.Builder(this)
+        .setView(content)
+        .setNegativeButton("Done", null)
+        .create()
+
+  dialog?.show()
+}
     // CLOSE TAB
 
     private fun closeTab() {
@@ -641,6 +872,9 @@ class MainActivity : Activity() {
 
     private fun showMenu(anchor: View) {
 
+        addMenuItem("◉    New private window") {
+    launchPrivateWindow()
+}
         val menu = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -953,6 +1187,7 @@ class MainActivity : Activity() {
 
         val scroll = ScrollView(this)
 
+        var dialog: AlertDialog? = null
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(8), 0, dp(20))
