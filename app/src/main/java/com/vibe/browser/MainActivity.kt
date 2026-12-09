@@ -397,7 +397,6 @@ class MainActivity : Activity() {
                     }
                 }
 
-                // Keep desktop pages at the selected zoom level.
                 view?.setInitialScale((tab.pageZoom * 100).toInt())
             }
         }
@@ -1083,6 +1082,8 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(35), 1f)
         )
 
+        // GO BUTTON
+
         val goButton = makeButton("GO") {
             openPage(address.text.toString())
         }
@@ -1091,7 +1092,25 @@ class MainActivity : Activity() {
 
         searchBox.addView(
             goButton,
-            LinearLayout.LayoutParams(dp(42), dp(29))
+            LinearLayout.LayoutParams(dp(42), dp(29)).apply {
+                setMargins(0, 0, dp(3), 0)
+            }
+        )
+
+        // RELOAD BUTTON INSIDE SEARCH BAR
+
+        val reloadButton = makeButton("⟳") {
+            currentWeb().reload()
+        }
+
+        reloadButton.textSize = 19f
+        reloadButton.setTextColor(Color.WHITE)
+        reloadButton.background = null
+        reloadButton.contentDescription = "Reload page"
+
+        searchBox.addView(
+            reloadButton,
+            LinearLayout.LayoutParams(dp(32), dp(32))
         )
 
         toolbar.addView(
