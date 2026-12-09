@@ -35,7 +35,6 @@ class PrivateActivity : Activity() {
         "AppleWebKit/537.36 (KHTML, like Gecko) " +
         "Chrome/131.0.0.0 Safari/537.36"
 
-    // Declared BEFORE onCreate so no "unresolved 'web'" errors
     private lateinit var web: WebView
     private lateinit var address: EditText
 
@@ -145,7 +144,6 @@ class PrivateActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // getSharedPreferences / MODE_PRIVATE are Context methods — must be inside an Activity method
         val prefs = getSharedPreferences("vibe_browser_settings", MODE_PRIVATE)
         selectedSearchEngine = prefs.getString("search_engine", "Google") ?: "Google"
         adBlockEnabled = prefs.getBoolean("adblock_enabled", false)
@@ -212,13 +210,12 @@ class PrivateActivity : Activity() {
 
         root.addView(toolbar)
 
-        // Initialize WebView AFTER toolbar so `web` is ready before setContentView
         web = WebView(this).apply {
             settings.apply {
                 javaScriptEnabled = true
-                domStorageEnabled = false          // private mode
-                databaseEnabled = false            // private mode
-                saveFormData = false               // private mode
+                domStorageEnabled = false
+                databaseEnabled = false
+                saveFormData = false
                 loadsImagesAutomatically = true
                 useWideViewPort = true
                 loadWithOverviewMode = true
@@ -285,7 +282,6 @@ class PrivateActivity : Activity() {
 
     override fun onDestroy() {
         if (::web.isInitialized) {
-            // Wipe everything this session created
             web.clearCache(true)
             web.clearHistory()
             web.clearFormData()
