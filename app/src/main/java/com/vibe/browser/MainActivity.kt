@@ -27,7 +27,7 @@ class MainActivity : Activity() {
     private val black = Color.rgb(5, 5, 8)
 
     private val desktopUA =
-        "Mozilla/5.0 (X11; Linux x86_64) " +
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
         "AppleWebKit/537.36 (KHTML, like Gecko) " +
         "Chrome/131.0.0.0 Safari/537.36"
 
@@ -36,6 +36,8 @@ class MainActivity : Activity() {
     private lateinit var webContainer: FrameLayout
     private lateinit var address: EditText
     private lateinit var tabButton: Button
+
+    private lateinit var menuButtonReference: View
 
     private var settingsOpen = false
     private var adBlockEnabled = false
@@ -48,7 +50,8 @@ class MainActivity : Activity() {
         var isPrivate: Boolean = false,
         var desktopMode: Boolean = true,
         var mobileUserAgent: String = "",
-        var pageZoom: Float = 0.85f
+        var pageZoom: Float = 0.85f,
+        var textZoom: Int = 100
     )
 
     private val tabs = mutableListOf<BrowserTab>()
@@ -228,7 +231,6 @@ class MainActivity : Activity() {
             font-size: 10px;
             letter-spacing: 2px;
         }
-
         </style>
         </head>
         <body>
@@ -283,7 +285,22 @@ class MainActivity : Activity() {
             "taboola.com",
             "outbrain.com",
             "popads.net",
-            "popcash.net"
+            "popcash.net",
+            "adcolony.com",
+            "adsrvr.org",
+            "advertising.com",
+            "criteo.com",
+            "scorecardresearch.com",
+            "quantserve.com",
+            "zedo.com",
+            "smartadserver.com",
+            "adform.net",
+            "rubiconproject.com",
+            "pubmatic.com",
+            "openx.net",
+            "amazon-adsystem.com",
+            "moatads.com",
+            "media.net"
         )
 
         return blockedHosts.any {
@@ -334,6 +351,7 @@ class MainActivity : Activity() {
         )
 
         web.settings.userAgentString = desktopUA
+        web.settings.textZoom = tab.textZoom
 
         tabs.add(tab)
 
@@ -803,6 +821,87 @@ class MainActivity : Activity() {
         return row
     }
 
+    // TEXT ZOOM
+
+    private fun changeTextZoom(amount: Int) {
+
+        val tab = tabs[activeTab]
+
+        val newZoom = (tab.textZoom + amount).coerceIn(50, 200)
+
+        tab.textZoom = newZoom
+        tab.web.settings.textZoom = newZoom
+    }
+
+    private fun textZoomRow(): LinearLayout {
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            rounded(this, panel, 13)
+        }
+
+        val label = TextView(this).apply {
+            text = "Text size"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+        }
+
+        val percent = TextView(this).apply {
+            text = "${tabs[activeTab].textZoom}%"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(purple)
+            gravity = Gravity.CENTER
+        }
+
+        val minus = makeButton("A−") {
+            changeTextZoom(-10)
+            percent.text = "${tabs[activeTab].textZoom}%"
+        }
+
+        val plus = makeButton("A+") {
+            changeTextZoom(10)
+            percent.text = "${tabs[activeTab].textZoom}%"
+        }
+
+        val reset = makeButton("Reset") {
+            tabs[activeTab].textZoom = 100
+            currentWeb().settings.textZoom = 100
+            percent.text = "100%"
+        }
+
+        row.addView(
+            label,
+            LinearLayout.LayoutParams(0, dp(38), 1f)
+        )
+
+        row.addView(
+            minus,
+            LinearLayout.LayoutParams(dp(42), dp(34))
+        )
+
+        row.addView(
+            percent,
+            LinearLayout.LayoutParams(dp(65), dp(38))
+        )
+
+        row.addView(
+            plus,
+            LinearLayout.LayoutParams(dp(42), dp(34))
+        )
+
+        row.addView(
+            reset,
+            LinearLayout.LayoutParams(dp(55), dp(34)).apply {
+                setMargins(dp(5), 0, 0, 0)
+            }
+        )
+
+        return row
+    }
+
     // SETTINGS PAGE
 
     private fun settingsTitle(text: String): TextView {
@@ -861,6 +960,7 @@ class MainActivity : Activity() {
 
         content.addView(settingsTitle("PAGE DISPLAY"))
         content.addView(zoomRow())
+        content.addView(textZoomRow())
 
         content.addView(settingsTitle("BROWSING"))
 
@@ -923,7 +1023,7 @@ class MainActivity : Activity() {
                 AlertDialog.Builder(this)
                     .setTitle("VIBE BROWSER")
                     .setMessage(
-                        "YOUR WEB. YOUR WORLD.\n\nVersion 5.0\n\nBuilt for a better browsing experience."
+                        "YOUR WEB. YOUR WORLD.\n\nVersion 5.1\n\nBuilt for a better browsing experience."
                     )
                     .setPositiveButton("OK", null)
                     .show()
@@ -1097,7 +1197,7 @@ class MainActivity : Activity() {
             }
         )
 
-        // RELOAD BUTTON INSIDE SEARCH BAR
+        // RELOAD BUTTON
 
         val reloadButton = makeButton("⟳") {
             currentWeb().reload()
@@ -1120,7 +1220,7 @@ class MainActivity : Activity() {
             }
         )
 
-        // CIRCULAR LIVE TAB COUNTER
+        // TAB COUNTER
 
         tabButton = makeButton("1") {
             showTabs()
@@ -1139,7 +1239,7 @@ class MainActivity : Activity() {
             }
         )
 
-        // THREE-LINE MENU
+        // MENU
 
         val menuButton = makeButton("☰") {
             showMenu(menuButtonReference)
@@ -1154,7 +1254,7 @@ class MainActivity : Activity() {
             }
         )
 
-        // PLUS BUTTON AFTER MENU
+        // NEW TAB
 
         toolbar.addView(
             makeButton("+") {
@@ -1194,8 +1294,6 @@ class MainActivity : Activity() {
 
         createTab(false)
     }
-
-    private lateinit var menuButtonReference: View
 
     // KEYBOARD SHORTCUTS
 
