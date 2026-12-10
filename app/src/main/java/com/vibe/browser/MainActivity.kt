@@ -922,23 +922,28 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun applyDesktopMode() {
-        tabs.forEach { tab ->
-            tab.web.settings.userAgentString =
-                if (desktopMode) DESKTOP_USER_AGENT
-                else DEFAULT_USER_AGENT
+private fun applyDesktopMode() {
+    tabs.forEach { tab ->
+        tab.web.settings.apply {
+            userAgentString = if (desktopMode) {
+                DESKTOP_USER_AGENT
+            } else {
+                DEFAULT_USER_AGENT
+            }
 
-            tab.web.settings.useWideViewPort = desktopMode
-            tab.web.settings.loadWithOverviewMode = desktopMode
-            tab.web.reload()
+            useWideViewPort = desktopMode
+            loadWithOverviewMode = desktopMode
         }
 
-        Toast.makeText(
-            this,
-            if (desktopMode) "Desktop mode enabled" else "Mobile mode enabled",
-            Toast.LENGTH_SHORT
-        ).show()
+        tab.web.reload()
     }
+
+    Toast.makeText(
+        this,
+        if (desktopMode) "Desktop mode enabled" else "Mobile mode enabled",
+        Toast.LENGTH_SHORT
+    ).show()
+}
 
  
 private fun homeHtml(): String {
