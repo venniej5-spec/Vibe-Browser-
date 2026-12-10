@@ -753,22 +753,24 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun loadAddress(input: String) {
-        val value = input.trim()
-        if (value.isEmpty()) return
 
-        val url = when {
-            value.startsWith("https://") ||
-                value.startsWith("http://") -> value
+private fun loadAddress(input: String) {
+    val value = input.trim()
+    if (value.isEmpty()) return
 
-            value.contains(".") && !value.contains(" ") ->
-                "https://$value"
+    val url = when {
+        value.startsWith("https://", ignoreCase = true) ||
+        value.startsWith("http://", ignoreCase = true) -> value
 
-            else -> searchUrl(value)
-        }
+        value.contains(".") && !value.contains(" ") ->
+            "https://$value"
 
-        currentWeb()?.loadUrl(url)
+        else -> searchUrl(value)
     }
+
+    currentWeb()?.loadUrl(url)
+}
+
 
     private fun searchUrl(query: String): String {
         val encoded = URLEncoder.encode(query, "UTF-8")
