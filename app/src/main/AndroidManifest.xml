@@ -1,8 +1,11 @@
 
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Internet access -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Android TV support -->
     <uses-feature
         android:name="android.software.leanback"
         android:required="false" />
@@ -12,31 +15,33 @@
         android:required="false" />
 
     <application
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:label="VIBE BROWSER"
         android:icon="@drawable/ic_vibe_logo"
-        android:usesCleartextTraffic="true">
-
-        <activity
-            android:name=".PrivateActivity"
-            android:exported="false"
-            android:process=":private" />
+        android:usesCleartextTraffic="true"
+        android:supportsRtl="true">
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden">
 
+            <!-- Normal Android launcher -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Android TV launcher -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
 
         </activity>
+
     </application>
 
 </manifest>
