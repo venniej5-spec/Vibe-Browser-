@@ -428,7 +428,7 @@ class MainActivity : Activity() {
             userAgentString = if (desktopMode) {
                 DESKTOP_USER_AGENT
             } else {
-                WebView(this@MainActivity).settings.userAgentString
+                DEFAULT_USER_AGENT
             }
 
             if (privateMode) {
@@ -436,6 +436,9 @@ class MainActivity : Activity() {
             }
         }
 
+        useWideViewPort = desktopMode
+        loadWithOverviewMode = desktopMode
+        
         web.setBackgroundColor(dark)
 
         web.webViewClient = object : WebViewClient() {
@@ -937,145 +940,179 @@ class MainActivity : Activity() {
         ).show()
     }
 
-    private fun homeHtml(): String {
-        return """
-            <!DOCTYPE html>
-            <html>
-            <head>
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>
-                * { box-sizing: border-box; }
-                body {
-                    margin: 0;
-                    padding: 35px 20px;
-                    background: #0f0f15;
-                    color: white;
-                    font-family: Arial, sans-serif;
-                    text-align: center;
-                }
-                .logo {
-                    font-size: 38px;
-                    font-weight: 800;
-                    letter-spacing: 3px;
-                    margin-top: 55px;
-                    color: #b477ff;
-                }
-                .tagline {
-                    color: #9993a9;
-                    font-size: 11px;
-                    letter-spacing: 3px;
-                    margin-top: 8px;
-                }
-                form {
-                    max-width: 650px;
-                    margin: 38px auto 35px;
-                    display: flex;
-                    background: #211e2c;
-                    border: 1px solid #423653;
-                    border-radius: 30px;
-                    padding: 7px;
-                }
-                input {
-                    flex: 1;
-                    min-width: 0;
-                    background: transparent;
-                    border: 0;
-                    outline: 0;
-                    color: white;
-                    font-size: 16px;
-                    padding: 12px 15px;
-                }
-                button {
-                    background: #9954ed;
-                    color: white;
-                    border: 0;
-                    border-radius: 25px;
-                    padding: 0 22px;
-                    font-weight: bold;
-                }
-                .heading {
-                    color: #aaa3b6;
-                    font-size: 12px;
-                    letter-spacing: 2px;
-                    margin: 35px 0 18px;
-                }
-                .shortcuts {
-                    display: flex;
-                    flex-wrap: wrap;
-                    justify-content: center;
-                    gap: 15px;
-                    max-width: 650px;
-                    margin: auto;
-                }
-                .shortcut {
-                    text-decoration: none;
-                    color: white;
-                    background: #211e2c;
-                    border: 1px solid #302b3c;
-                    border-radius: 16px;
-                    width: 105px;
-                    padding: 17px 5px;
-                    transition: transform .2s, background .2s;
-                }
-                .shortcut:active {
-                    transform: scale(.94);
-                    background: #3a2a50;
-                }
-                .symbol {
-                    font-size: 25px;
-                    margin-bottom: 9px;
-                    color: #bb8aff;
-                }
-                .name { font-size: 12px; }
-                .footer {
-                    margin-top: 70px;
-                    font-size: 10px;
-                    color: #777183;
-                    letter-spacing: 2px;
-                }
-            </style>
-            </head>
-            <body>
-                <div class="logo">VIBE</div>
-                <div class="tagline">YOUR WEB. YOUR WORLD.</div>
+ 
+private fun homeHtml(): String {
+    return """
+        <!DOCTYPE html>
+        <html>
+        <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+            * { box-sizing: border-box; }
+            body {
+                margin: 0;
+                padding: 35px 20px;
+                background: #0f0f15;
+                color: white;
+                font-family: Arial, sans-serif;
+                text-align: center;
+            }
+            .logo {
+                font-size: 38px;
+                font-weight: 800;
+                letter-spacing: 3px;
+                margin-top: 55px;
+                color: #b477ff;
+            }
+            .tagline {
+                color: #9993a9;
+                font-size: 11px;
+                letter-spacing: 3px;
+                margin-top: 8px;
+            }
+            form {
+                max-width: 650px;
+                margin: 38px auto 35px;
+                display: flex;
+                background: #211e2c;
+                border: 1px solid #423653;
+                border-radius: 30px;
+                padding: 7px;
+            }
+            input {
+                flex: 1;
+                min-width: 0;
+                background: transparent;
+                border: 0;
+                outline: 0;
+                color: white;
+                font-size: 16px;
+                padding: 12px 15px;
+            }
+            button {
+                background: #9954ed;
+                color: white;
+                border: 0;
+                border-radius: 25px;
+                padding: 0 22px;
+                font-weight: bold;
+            }
+            .heading {
+                color: #aaa3b6;
+                font-size: 12px;
+                letter-spacing: 2px;
+                margin: 35px 0 18px;
+            }
+            .shortcuts {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 15px;
+                max-width: 650px;
+                margin: auto;
+            }
+            .shortcut {
+                text-decoration: none;
+                color: white;
+                background: #211e2c;
+                border: 1px solid #302b3c;
+                border-radius: 16px;
+                width: 105px;
+                padding: 17px 5px;
+                transition: transform .2s, background .2s;
+            }
+            .shortcut:active {
+                transform: scale(.94);
+                background: #3a2a50;
+            }
+            .symbol {
+                font-size: 25px;
+                margin-bottom: 9px;
+                color: #bb8aff;
+            }
+            .name { font-size: 12px; }
+            .footer {
+                margin-top: 70px;
+                font-size: 10px;
+                color: #777183;
+                letter-spacing: 2px;
+            }
+        </style>
+        </head>
+        <body>
+            <div class="logo">VIBE</div>
+            <div class="tagline">YOUR WEB. YOUR WORLD.</div>
 
-                <form onsubmit="event.preventDefault(); location.href='https://www.google.com/search?q='+encodeURIComponent(document.getElementById('q').value);">
-                    <input id="q" placeholder="Search anything or enter a website">
-                    <button type="submit">Search</button>
-                </form>
+            <form id="searchForm">
+                <input id="q" placeholder="Search anything or enter a website">
+                <button type="submit">Search</button>
+            </form>
 
-                <div class="heading">YOUR SHORTCUTS</div>
+            <div class="heading">YOUR SHORTCUTS</div>
 
-                <div class="shortcuts">
-                    <a class="shortcut" href="https://www.google.com">
-                        <div class="symbol">G</div><div class="name">Google</div>
-                    </a>
-                    <a class="shortcut" href="https://www.youtube.com">
-                        <div class="symbol">▶</div><div class="name">YouTube</div>
-                    </a>
-                    <a class="shortcut" href="https://www.facebook.com">
-                        <div class="symbol">f</div><div class="name">Facebook</div>
-                    </a>
-                    <a class="shortcut" href="https://www.instagram.com">
-                        <div class="symbol">◎</div><div class="name">Instagram</div>
-                    </a>
-                    <a class="shortcut" href="https://www.bing.com">
-                        <div class="symbol">B</div><div class="name">Bing</div>
-                    </a>
-                    <a class="shortcut" href="https://www.wikipedia.org">
-                        <div class="symbol">W</div><div class="name">Wikipedia</div>
-                    </a>
-                    <a class="shortcut" href="https://www.reddit.com">
-                        <div class="symbol">R</div><div class="name">Reddit</div>
-                    </a>
-                    <a class="shortcut" href="https://www.github.com">
-                        <div class="symbol">⌘</div><div class="name">GitHub</div>
-                    </a>
-                </div>
+            <div class="shortcuts">
+                <a class="shortcut" href="https://www.google.com">
+                    <div class="symbol">G</div><div class="name">Google</div>
+                </a>
+                <a class="shortcut" href="https://www.youtube.com">
+                    <div class="symbol">▶</div><div class="name">YouTube</div>
+                </a>
+                <a class="shortcut" href="https://www.facebook.com">
+                    <div class="symbol">f</div><div class="name">Facebook</div>
+                </a>
+                <a class="shortcut" href="https://www.instagram.com">
+                    <div class="symbol">◎</div><div class="name">Instagram</div>
+                </a>
+                <a class="shortcut" href="https://www.bing.com">
+                    <div class="symbol">B</div><div class="name">Bing</div>
+                </a>
+                <a class="shortcut" href="https://www.wikipedia.org">
+                    <div class="symbol">W</div><div class="name">Wikipedia</div>
+                </a>
+                <a class="shortcut" href="https://www.reddit.com">
+                    <div class="symbol">R</div><div class="name">Reddit</div>
+                </a>
+                <a class="shortcut" href="https://www.github.com">
+                    <div class="symbol">⌘</div><div class="name">GitHub</div>
+                </a>
+            </div>
 
-                <div class="footer">VIBE BROWSER</div>
-            </body>
-            </html>
+            <div class="footer">VIBE BROWSER</div>
+
+            <script>
+                document.getElementById('searchForm').addEventListener('submit', function(e) {
+                    e.preventDefault();
+
+                    const query = document.getElementById('q').value.trim();
+                    if (!query) return;
+
+                    let url;
+
+                    if (/^https?:\/\//i.test(query)) {
+                        url = query;
+                    } else if (/^[a-zA-Z0-9-]+\.[a-zA-Z]{2,}([\/?#].*)?$/.test(query) && !query.includes(' ')) {
+                        url = 'https://' + query;
+                    } else {
+                        const encoded = encodeURIComponent(query);
+                        const engine = '$searchEngine';
+
+                        if (engine === 'Bing') {
+                            url = 'https://www.bing.com/search?q=' + encoded;
+                        } else if (engine === 'DuckDuckGo') {
+                            url = 'https://duckduckgo.com/?q=' + encoded;
+                        } else {
+                            url = 'https://www.google.com/search?q=' + encoded;
+                        }
+                    }
+
+                    location.href = url;
+                });
+            </script>
+        </body>
+        </html>
+    """.trimIndent()
+}
+
         """.trimIndent()
     }
 
