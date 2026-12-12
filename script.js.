@@ -1,0 +1,93 @@
+
+const address = document.getElementById("address");
+const home = document.getElementById("home");
+const browser = document.getElementById("browser");
+const webview = document.getElementById("webview");
+
+let historyList = [];
+let historyIndex = -1;
+
+function getURL(value) {
+  value = value.trim();
+
+  if (!value) return null;
+
+  if (value.includes(" ") || !value.includes(".")) {
+    return "https://www.google.com/search?q=" +
+      encodeURIComponent(value);
+  }
+
+  if (!/^https?:\/\//i.test(value)) {
+    value = "https://" + value;
+  }
+
+  return value;
+}
+
+function openSite(url) {
+  const finalURL = getURL(url);
+  if (!finalURL) return;
+
+  if (finalURL.includes("youtube.com")) {
+    window.open(finalURL, "_blank");
+    return;
+  }
+
+  address.value = finalURL;
+  home.style.display = "none";
+  browser.style.display = "block";
+  webview.src = finalURL;
+
+  historyList = historyList.slice(0, historyIndex + 1);
+  historyList.push(finalURL);
+  historyIndex++;
+}
+
+function navigate() {
+  openSite(address.value);
+}
+
+function homeNavigate() {
+  openSite(document.getElementById("homeSearch").value);
+}
+
+function goBack() {
+  if (historyIndex > 0) {
+    historyIndex--;
+    address.value = historyList[historyIndex];
+    webview.src = historyList[historyIndex];
+  } else {
+    showHome();
+  }
+}
+
+function goForward() {
+  if (historyIndex < historyList.length - 1) {
+    historyIndex++;
+    address.value = historyList[historyIndex];
+    webview.src = historyList[historyIndex];
+  }
+}
+
+function reloadPage() {
+  webview.contentWindow.location.reload();
+}
+
+function showHome() {
+  browser.style.display = "none";
+  home.style.display = "flex";
+  address.value = "";
+}
+
+function newTab() {
+  showHome();
+}
+
+address.addEventListener("keydown", function(event) {
+  if (event.key === "Enter") navigate();
+});
+
+document.getElementById("homeSearch")
+.addEventListener("keydown", function(event) {
+  if (event.key === "Enter") homeNavigate();
+});
