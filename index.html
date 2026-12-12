@@ -1,0 +1,43 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VIBE BROWSER</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">VIBE</div>
+    <button onclick="goBack()">←</button>
+    <button onclick="goForward()">→</button>
+    <button onclick="reloadPage()">↻</button>
+    <input id="address" placeholder="Search or enter web address">
+    <button onclick="navigate()">Go</button>
+    <button onclick="newTab()">＋</button>
+  </header>
+
+  <main id="home">
+    <h1>VIBE BROWSER</h1>
+    <p>Your world. Your browser.</p>
+    <div class="search">
+      <input id="homeSearch" placeholder="Search the web or enter URL">
+      <button onclick="homeNavigate()">Search</button>
+    </div>
+
+    <div class="shortcuts">
+      <button onclick="openSite('https://www.youtube.com')">YouTube</button>
+      <button onclick="openSite('https://www.google.com')">Google</button>
+      <button onclick="openSite('https://www.github.com')">GitHub</button>
+      <button onclick="openSite('https://www.bing.com')">Bing</button>
+    </div>
+  </main>
+
+  <section id="browser">
+    <iframe id="webview" title="Web page"></iframe>
+  </section>
+
+  <script src="script.js"></script>
+</body>
+</html>
